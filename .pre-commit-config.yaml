@@ -1,0 +1,13 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=5120"]
+  - repo: local
+    hooks:
+      - id: path-hygiene
+        name: path-hygiene (machine names / local paths)
+        entry: python3 .github/scripts/check_path_hygiene.py --hook
+        language: system
+        stages: [pre-commit, pre-push]
