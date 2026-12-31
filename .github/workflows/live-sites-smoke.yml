@@ -1,0 +1,64 @@
+name: live-sites-smoke
+
+# Daily (and manual) browser check of all 14 deployed GitHub Pages sites.
+# Runs the same browser_smoke checks as the per-repo PR checks, against
+# the live URLs, so a broken deploy or asset is caught without a code change.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - browser_smoke/**
+      - .github/workflows/live-sites-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live-sites-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Playwright (pinned) and pytest
+        run: python -m pip install playwright==1.66.1 pytest-playwright==0.10.0 pytest==9.2.0
+      - name: Cache the Chromium browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-1.66.1-chromium-${{ runner.os }}
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Check every live site
+        run: |
+          status=0
+          check() {
+            echo "::group::$1"
+            if SITE_BASE_URL="$2" python -m pytest browser_smoke/site_smoke.py -v -rxXs --browser chromium; then
+              echo "OK $1"
+            else
+              echo "::error::$1 failed the live smoke test ($2)"
+              status=1
+            fi
+            echo "::endgroup::"
+          }
+          check hub https://glsalierno.github.io/
+          for repo in SpectraReason quick-hazard-assessment-app askcos-combustion-estimator eppur-fluctuat turi-safe-chem-db live-solvent-assess cas-to-HSPiP_data name-to-HSPiP_data cas-to-chem-data pubchem-flashpoint-retriever pubchem-toxinfo-cas-retriever GLSalierno; do
+            check "$repo" "https://glsalierno.github.io/$repo/"
+          done
+          # Known bugs, reported separately: dashboard.html references a missing
+          # figures/ folder (7 images 404); solvation_status_report.html links to
+          # missing si/README_SI.md and ../docs/solvation_2d_pes.md and scrolls
+          # sideways at 390 px; tfa_pes_3d_interactive.html has no <title>.
+          export SITE_SMOKE_KNOWN_BROKEN=dashboard.html,solvation_status_report.html,tfa_pes_3d_interactive.html
+          export SITE_SMOKE_KNOWN_BROKEN_REASON="known TFA2HCF3-site bugs (missing figures/ files, broken report links, mobile overflow, missing title)"
+          check TFA2HCF3-site https://glsalierno.github.io/TFA2HCF3-site/
+          exit $status
