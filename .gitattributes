@@ -1,0 +1,22 @@
+# Normalize line endings for cross-platform collaborators
+* text=auto
+
+# Source code
+*.py text diff=python
+*.md text
+*.yaml text
+*.yml text
+*.json text
+*.csv text
+*.html text
+
+# Shell scripts
+*.sh text eol=lf
+*.ps1 text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
